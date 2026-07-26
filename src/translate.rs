@@ -154,6 +154,10 @@ where
     let func_name = file.file_stem().unwrap().to_str().unwrap();
     instruction_list.push_back(format!(".globl {}", func_name));
     instruction_list.push_back(format!("{}:", func_name));
+    // prologue
+    instruction_list.push_back("stp x29, x30, [sp, #-0x10]!".into());
+    instruction_list.push_back("mov x29, sp".into());
+
 
     if setup {
         instruction_list.push_back("bl grow_ribbon".into());
@@ -184,7 +188,7 @@ where
             '>' => {
                 // first check if we're falling out of the ribbon to the right
                 instruction_list.push_back("add x0, x0, #1".into());
-                instruction_list.push_back("cmp x0, x1".into());
+                instruction_list.push_back("cmp x1, x0".into());
                 instruction_list.push_back("bhi 1f".into());
                 // grow the ribbon from the right
                 instruction_list.push_back("bl grow_ribbon".into());
@@ -198,7 +202,7 @@ where
                 instruction_list.push_back("adrp x2, ribbon_addr@PAGE".into());
                 instruction_list.push_back("add x2, x2, ribbon_addr@PAGEOFF".into());
                 instruction_list.push_back("ldr x2, [x2]".into());
-                instruction_list.push_back("cmp x2, x0".into());
+                instruction_list.push_back("cmp x0, x2".into());
                 instruction_list.push_back("bhs 1f".into());
                 // uh ohhhh!! illegal move. close program immediate;y
                 instruction_list.push_back("bl crash_out_of_bound".into());
@@ -247,6 +251,9 @@ where
         return Err("Error while parsing brainfuck code: unmatched [ in code".into());
     }
 
+    // epilogue
+    instruction_list.push_back("mov sp, x29".into());
+    instruction_list.push_back("ldp x29, x30, [sp], #0x10".into());
     instruction_list.push_back("ret".into());
 
     for line in instruction_list {
