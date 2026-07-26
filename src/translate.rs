@@ -193,7 +193,10 @@ where
             '<' => {
                 // first check if we're falling out of the ribbon to the left
                 instruction_list.push_back("sub x0, x0, #1".into());
-                instruction_list.push_back("ldr x2, =ribbon_addr".into());
+                //instruction_list.push_back("ldr x2, =ribbon_addr".into());
+                //instruction_list.push_back("ldr x2, [x2]".into());
+                instruction_list.push_back("adrp x2, ribbon_addr@PAGE".into());
+                instruction_list.push_back("add x2, x2, ribbon_addr@PAGEOFF".into());
                 instruction_list.push_back("ldr x2, [x2]".into());
                 instruction_list.push_back("cmp x2, x0".into());
                 instruction_list.push_back("bhs 1f".into());
