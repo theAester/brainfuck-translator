@@ -234,7 +234,7 @@ where
                 if bracket_depth < 0 {
                     return Err("Error while parsing brainfuck code: unmatched ] in code".into());
                 }
-                instruction_list.push_back(format!("jmp {}b", 10 + bracket_depth));
+                instruction_list.push_back(format!("b {}b", 10 + bracket_depth));
                 instruction_list.push_back(format!("{}:", 10 + bracket_depth));
             }
             _ => {} //ignore character
