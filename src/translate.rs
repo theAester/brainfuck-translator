@@ -194,9 +194,9 @@ where
             '<' => {
                 // first check if we're falling out of the ribbon to the left
                 instruction_list.push_back("sub x0, x0, #1".into());
-                instruction_list.push_back("addrp x2, ribbon_addr".into());
+                instruction_list.push_back("adrp x2, ribbon_addr".into());
                 instruction_list.push_back("ldr x2, [x2, :lo12:ribbon_addr]".into());
-                instruction_list.push_back("cmpq x2, x0".into());
+                instruction_list.push_back("cmp x2, x0".into());
                 instruction_list.push_back("bhs 1f".into());
                 // uh ohhhh!! illegal move. close program immediate;y
                 instruction_list.push_back("bl crash_out_of_bound".into());
@@ -224,7 +224,7 @@ where
                 // first add the label and the compare instruction
                 instruction_list.push_back(format!("{}:", 10 + bracket_depth));
                 instruction_list.push_back("ldrb w2, [x0]".into());
-                instruction_list.push_back("cmpb w2, #0".into());
+                instruction_list.push_back("cmp w2, #0".into());
                 instruction_list.push_back(format!("beq {}f", 10 + bracket_depth));
                 // but add this empty instruction's index to the stack
                 bracket_depth += 1;
