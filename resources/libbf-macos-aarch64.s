@@ -82,8 +82,7 @@ read_byte:
 crash_out_of_bound:
     // sub $8, %rsp align stack before call
     sub     sp, sp, #16
-    adrp    x0, crash_msg
-    add     x0, x0, :lo12:crash_msg
+    ldr     x0, =crash_msg
     bl      puts
 
     // mov $1, %edi ; call exit
