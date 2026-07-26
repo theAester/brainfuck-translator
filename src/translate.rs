@@ -40,6 +40,7 @@ where
 
     let func_name = file.file_stem().unwrap().to_str().unwrap();
     instruction_list.push_back(format!(".globl {}", func_name));
+    instruction_list.push_back(format!(".type {}, @function", func_name));
     instruction_list.push_back(format!("{}:", func_name));
 
     if setup {
@@ -152,7 +153,6 @@ where
 
     let func_name = file.file_stem().unwrap().to_str().unwrap();
     instruction_list.push_back(format!(".globl {}", func_name));
-    instruction_list.push_back(format!(".type {}, @function", func_name));
     instruction_list.push_back(format!("{}:", func_name));
 
     if setup {
