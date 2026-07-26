@@ -67,6 +67,67 @@ pub fn concat_text_beginning_file(from: impl AsRef<str>, into: impl AsRef<Path>)
     Ok(())
 }
 
+pub fn assemble_file(
+    file: impl AsRef<Path>,
+    mode: &Mode,
+    target: &String,
+) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let file = file.as_ref();
+    let out: PathBuf = match mode {
+        Mode::Exec => file.with_file_name("a.exe"), // on macOS this is really just an executable
+        Mode::Lib => file.with_file_name("liba.o"), // relocatable
+        Mode::Shared => file.with_file_name("liba.so"),
+        Mode::Raw => file.with_file_name("a.o"), // relocatable
+    };
+
+    let mut gcc = Command::new("gcc");
+
+    // macOS arm64: make the intent explicit
+    if target == "aarch64-macos" {
+        gcc.arg("-arch").arg("arm64");
+    } else {
+        gcc.args(["-no-pie", "-fno-pie"]);
+    }
+
+    match mode {
+        Mode::Exec => {
+            // assemble + link with libc/startup (DO NOT use -nostdlib)
+            gcc.args(["-O0", "-g"]);
+            gcc.arg(file);
+            gcc.arg("-o").arg(&out);
+            // If you get PIC/PIE weirdness, you can force non-PIE:
+            // gcc.args(["-no-pie", "-fno-pie"]);
+        }
+        Mode::Raw | Mode::Lib => {
+            // relocatable object only; do NOT link/start libc here
+            // (and therefore your libc calls would require an eventual final link step)
+            gcc.args(["-O0", "-g", "-c"]);
+            gcc.arg(file);
+            gcc.arg("-o").arg(&out);
+
+            // If you specifically want a relocatable "single .o" style output, -c is the right tool.
+        }
+        Mode::Shared => {
+            // shared object build
+            gcc.args(["-O0", "-g", "-shared"]);
+            gcc.arg(file);
+            gcc.arg("-o").arg(&out);
+
+            // Note: your assembly must be PIC-compatible for shared libs.
+            // (If you see relocation errors, you'll need to assemble with PIC instructions.)
+        }
+    }
+
+    let status = gcc.status()?;
+    if !status.success() {
+        return Err(format!("gcc failed for {}", file.display()).into());
+    }
+
+    Ok(out)
+}
+
+/*
+
 pub fn assemble_file(file: impl AsRef<Path>, mode: &Mode) -> Result<PathBuf> {
     let file = file.as_ref();
 
@@ -146,6 +207,7 @@ pub fn assemble_file(file: impl AsRef<Path>, mode: &Mode) -> Result<PathBuf> {
 
     Ok(out)
 }
+*/
 
 /*
 pub fn assemble_file(file: impl AsRef<Path>, mode: &Mode) -> Result<PathBuf> {

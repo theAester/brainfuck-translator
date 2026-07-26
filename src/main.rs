@@ -77,7 +77,7 @@ fn main() -> Result<()> {
 
     // assemble?
     let out_file = if config.assemble {
-        assemble_file(cat_file, &config.mode)?
+        assemble_file(cat_file, &config.mode, &config.target)?
     } else {
         cat_file
     };
