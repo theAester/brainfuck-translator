@@ -1,3 +1,7 @@
+    .extern _puts
+    .extern _exit
+    .extern _realloc
+
     .data
     .globl ribbon_addr
 ribbon_addr:
@@ -83,11 +87,11 @@ crash_out_of_bound:
     // sub $8, %rsp align stack before call
     sub     sp, sp, #16
     ldr     x0, =crash_msg
-    bl      puts
+    bl      _puts
 
     // mov $1, %edi ; call exit
     mov     x0, #1
-    bl      exit
+    bl      _exit
 
     // hlt
     b       .
@@ -122,7 +126,7 @@ grow_ribbon:
     ldr     x0, [x0]        // x0 = old_ptr (rdi)
     mov     x1, x2          // x1 = new_len (rbx/some temp) for realloc arg2
 
-    bl      realloc@PLT
+    bl      _realloc@PLT
     // return new_ptr in x0
 
     // popq %r9 ; popq %r8
@@ -181,7 +185,7 @@ init_ribbon:
     ldr     x0, [x0]       // old_ptr
 
     mov     x1, x2          // new_len = old_len
-    bl      realloc@PLT     // returns new_ptr in x0
+    bl      _realloc@PLT     // returns new_ptr in x0
 
     ldr     x3, [sp, #0]    // pop old_len into x3
     add     sp, sp, #16
