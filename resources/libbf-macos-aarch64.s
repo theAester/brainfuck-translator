@@ -86,7 +86,9 @@ read_byte:
 crash_out_of_bound:
     // sub $8, %rsp align stack before call
     sub     sp, sp, #16
-    ldr     x0, =crash_msg
+    //ldr     x0, =crash_msg
+    adrp x0, crash_msg@PAGE
+    add  x0, x0, crash_msg@PAGEOFF
     bl      _puts
 
     // mov $1, %edi ; call exit
@@ -103,8 +105,11 @@ grow_ribbon:
     // x86: mov ribbon_len, %rax; pushq %rax
     // We'll use x2 as temp for old_len and store it on stack.
     sub     sp, sp, #16
-    ldr     x2, =ribbon_len
-    ldr     x2, [x2]        // x2 = old_len
+    //ldr     x2, =ribbon_len
+    //ldr     x2, [x2]        // x2 = old_len
+    adrp    x2, ribbon_len@PAGE
+    add     x2, x2, ribbon_len@PAGEOFF
+    ldr     x2, [x2]
     str     x2, [sp, #0]   // push old_len
 
     // add %rax, %rax => new_len = old_len*2
@@ -112,18 +117,28 @@ grow_ribbon:
     str     x2, [sp, #8]   // push new_len
 
     // mov %rax, ribbon_len ; dec %rax ; mov %rax, ribbon_len_1 ; inc %rax
-    ldr     x3, =ribbon_len
-    str     x2, [x3]        // ribbon_len = new_len
+    //ldr     x3, =ribbon_len
+    //str     x2, [x3]        // ribbon_len = new_len
+    adrp    x3, ribbon_len@PAGE
+    add     x3, x3, ribbon_len@PAGEOFF
+    str     x2, [x3]
 
     subs    x2, x2, #1
-    ldr     x3, =ribbon_len_1
-    str     x2, [x3]        // ribbon_len_1 = new_len-1
+    //ldr     x3, =ribbon_len_1
+    //str     x2, [x3]        // ribbon_len_1 = new_len-1
+    adrp    x3, ribbon_len_1@PAGE
+    add     x3, x3, ribbon_len_1@PAGEOFF
+    str     x2, [x3]
     add     x2, x2, #1     // restore x2 back to new_len
 
     // realloc(old_ptr=%rdi, new_len=%rsi)
     // x86: mov ribbon_addr, %rdi ; mov %rax, %rsi ; call realloc@PLT
-    ldr     x0, =ribbon_addr
-    ldr     x0, [x0]        // x0 = old_ptr (rdi)
+    //ldr     x0, =ribbon_addr
+    //ldr     x0, [x0]        // x0 = old_ptr (rdi)
+    adrp    x0, ribbon_addr@PAGE
+    add     x0, x0, ribbon_addr@PAGEOFF
+    str     x0, [x0]
+
     mov     x1, x2          // x1 = new_len (rbx/some temp) for realloc arg2
 
     bl      _realloc@PLT
@@ -135,8 +150,11 @@ grow_ribbon:
     add     sp, sp, #16
 
     // mov %rax, ribbon_addr
-    ldr     x10, =ribbon_addr
-    str     x0, [x10]       // ribbon_addr = new_ptr
+    //ldr     x10, =ribbon_addr
+    //str     x0, [x10]       // ribbon_addr = new_ptr
+    adrp    x10, ribbon_addr@PAGE
+    add     x10, x10, ribbon_addr@PAGEOFF
+    str     x0, [x10]
 
     // lea (%rax,%r8), %rdi => dest_end = new_ptr + old_len
     add     x0, x0, x9      // x0 = new_ptr + old_len (like rdi)
@@ -154,8 +172,11 @@ grow_ribbon:
     b.ne    .Lgrow_loop
 .Lgrow_done:
     // mov ribbon_addr, %rdi
-    ldr     x2, =ribbon_addr
-    ldr     x2, [x2]       // x2 = new_ptr
+    //ldr     x2, =ribbon_addr
+    //ldr     x2, [x2]       // x2 = new_ptr
+    adrp    x2, ribbon_addr@PAGE
+    add     x2, x2, ribbon_addr@PAGEOFF
+    ldr     x2, [x2]
 
     // lea (%rdi, %r8), %rdi
     add     x0, x2, x9      // x0 = new_ptr + old_len
@@ -177,12 +198,18 @@ init_ribbon:
 
     sub     sp, sp, #16
 
-    ldr     x2, =ribbon_len
-    ldr     x2, [x2]        // old_len
+    //ldr     x2, =ribbon_len
+    //ldr     x2, [x2]        // old_len
+    adrp    x2, ribbon_len@PAGE
+    add     x2, x2, ribbon_len@PAGEOFF
+    ldr     x2, [x2]
     str     x2, [sp, #0]   // push old_len
 
-    ldr     x0, =ribbon_addr
-    ldr     x0, [x0]       // old_ptr
+    //ldr     x0, =ribbon_addr
+    //ldr     x0, [x0]       // old_ptr
+    adrp    x0, ribbon_addr@PAGE
+    add     x0, x0, ribbon_addr@PAGEOFF
+    ldr     x0, [x0]
 
     mov     x1, x2          // new_len = old_len
     bl      _realloc@PLT     // returns new_ptr in x0
@@ -191,7 +218,10 @@ init_ribbon:
     add     sp, sp, #16
 
     // mov %rax, ribbon_addr
-    ldr     x4, =ribbon_addr
+    //ldr     x4, =ribbon_addr
+    //str     x0, [x4]
+    adrp    x4, ribbon_addr@PAGE
+    add     x4, x4, ribbon_addr@PAGEOFF
     str     x0, [x4]
 
     // mov %rax, %rdi  (dest = new_ptr)
@@ -209,7 +239,10 @@ init_ribbon:
 .Linit_done:
 
     // mov ribbon_addr, %rdi
-    ldr     x4, =ribbon_addr
+    //ldr     x4, =ribbon_addr
+    //ldr     x0, [x4]
+    adrp    x4, ribbon_addr@PAGE
+    add     x4, x4, ribbon_addr@PAGEOFF
     ldr     x0, [x4]
 
     // lea (%rdi, %r8), %rbx
