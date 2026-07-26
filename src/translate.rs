@@ -39,8 +39,7 @@ where
     let mut bracket_depth: i64 = 0;
 
     let func_name = file.file_stem().unwrap().to_str().unwrap();
-    instruction_list.push_back(format!(".global {}", func_name));
-    instruction_list.push_back(format!(".type {}, @function", func_name));
+    instruction_list.push_back(format!(".globl {}", func_name));
     instruction_list.push_back(format!("{}:", func_name));
 
     if setup {
@@ -152,7 +151,7 @@ where
     let mut bracket_depth: i64 = 0;
 
     let func_name = file.file_stem().unwrap().to_str().unwrap();
-    instruction_list.push_back(format!(".global {}", func_name));
+    instruction_list.push_back(format!(".globl {}", func_name));
     instruction_list.push_back(format!(".type {}, @function", func_name));
     instruction_list.push_back(format!("{}:", func_name));
 
@@ -194,8 +193,8 @@ where
             '<' => {
                 // first check if we're falling out of the ribbon to the left
                 instruction_list.push_back("sub x0, x0, #1".into());
-                instruction_list.push_back("adrp x2, ribbon_addr".into());
-                instruction_list.push_back("ldr x2, [x2, :lo12:ribbon_addr]".into());
+                instruction_list.push_back("ldr x2, =ribbon_addr".into());
+                instruction_list.push_back("ldr, x2, [x2]".into());
                 instruction_list.push_back("cmp x2, x0".into());
                 instruction_list.push_back("bhs 1f".into());
                 // uh ohhhh!! illegal move. close program immediate;y

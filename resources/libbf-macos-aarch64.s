@@ -1,16 +1,13 @@
     .data
     .globl ribbon_addr
-    .type  ribbon_addr, %object
 ribbon_addr:
     .quad 0
 
     .globl ribbon_len
-    .type  ribbon_len, %object
 ribbon_len:
     .quad 1024
 
     .globl ribbon_len_1
-    .type  ribbon_len_1, %object
 ribbon_len_1:
     .quad 1023
 
@@ -20,7 +17,6 @@ crash_msg:
 
     .text
     .globl write_byte
-    .type write_byte, %function
 write_byte:
     // pushq %rdi; pushq %rbx; sub $8, %rsp
     sub     sp, sp, #16
@@ -54,7 +50,6 @@ write_byte:
 
 
     .globl read_byte
-    .type read_byte, %function
 read_byte:
     // pushq %rdi; pushq %rbx; sub $16, %rsp
     sub     sp, sp, #32
@@ -84,7 +79,6 @@ read_byte:
 
 
     .globl crash_out_of_bound
-    .type crash_out_of_bound, %function
 crash_out_of_bound:
     // sub $8, %rsp align stack before call
     sub     sp, sp, #16
@@ -102,7 +96,6 @@ crash_out_of_bound:
 
 
     .globl grow_ribbon
-    .type grow_ribbon, %function
 grow_ribbon:
     // x86: mov ribbon_len, %rax; pushq %rax
     // We'll use x2 as temp for old_len and store it on stack.
@@ -172,7 +165,6 @@ grow_ribbon:
 
 
     .globl init_ribbon
-    .type init_ribbon, %function
 init_ribbon:
     // x86:
     // mov ribbon_len, %rax ; pushq %rax
