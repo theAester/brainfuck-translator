@@ -13,7 +13,8 @@ const LIB_BF_LINUX_X64: &'static str = include_str!("../resources/libbf-linux-x6
 const LIB_BF_WINDOWS_X64_MSCV: &'static str = include_str!("../resources/libbf-windows-x64-mscv.s");
 const LIB_BF_WINDOWS_X64_GNU: &'static str = include_str!("../resources/libbf-windows-x64-gnu.s");
 const LIB_BF_MACOS_AARCH64: &'static str = include_str!("../resources/libbf-macos-aarch64.s");
-const BOOTSTRAPPER: &'static str = include_str!("../resources/bootstrapper.s");
+const BOOTSTRAPPER_X64: &'static str = include_str!("../resources/bootstrapper-x64.s");
+const BOOTSTRAPPER_AARCH64: &'static str = include_str!("../resources/bootstrapper-aarch64.s");
 
 fn main() -> Result<()> {
     let mut config = match parse_args() {
@@ -32,7 +33,7 @@ fn main() -> Result<()> {
         temp_files.push(generate_asm_file(
             file,
             false,
-            config.target == "macos-aarch64",
+            config.target == "aarch64-macos",
         )?);
     }
 
@@ -54,6 +55,12 @@ fn main() -> Result<()> {
         }
     };
 
+    let bootstrapper_data = match platform_id() {
+        "aarch64-macos" => BOOTSTRAPPER_AARCH64,
+        "x64-linux" | "x64-windows-gnu" | "x64-windows-msvc" => BOOTSTRAPPER_X64,
+        _ => unreachable!(),
+    };
+
     // append libraries according to mode
     match config.mode {
         Mode::Raw => {} // do nothing
@@ -63,7 +70,7 @@ fn main() -> Result<()> {
         }
         Mode::Exec => {
             // append functionf from libbf AND append the bootstrapper
-            concat_text_file(BOOTSTRAPPER, &cat_file)?;
+            concat_text_file(bootstrapper_data, &cat_file)?;
             concat_text_beginning_file(libbf_data, &cat_file)?;
         }
     }
