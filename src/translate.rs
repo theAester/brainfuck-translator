@@ -10,18 +10,18 @@ use crate::helpers::create_temp_file;
 
 pub type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 
-pub fn generate_asm_file<F>(file: F, setup: bool, use_aarch: bool) -> Result<PathBuf>
+pub fn generate_asm_file<F>(file: F, setup: bool, target: &str) -> Result<PathBuf>
 where
     F: AsRef<Path>,
 {
-    if use_aarch {
-        generate_asm_file_aarch(file, setup)
-    } else {
-        generate_asm_file_x64(file, setup)
+    match target {
+        "x64-linux" | "x64-windows-gnu" | "x64-windows-msvc" | "x64-macos" => generate_asm_file_x64(file, setup, target),
+        "aarch64-macos" => generate_asm_file_aarch(file, setup, target),
+        _ => unreachable!(),
     }
 }
 
-pub fn generate_asm_file_x64<F>(file: F, setup: bool) -> Result<PathBuf>
+pub fn generate_asm_file_x64<F>(file: F, setup: bool, target: &str) -> Result<PathBuf>
 where
     F: AsRef<Path>,
 {
@@ -40,7 +40,9 @@ where
 
     let func_name = file.file_stem().unwrap().to_str().unwrap();
     instruction_list.push_back(format!(".globl {}", func_name));
-    instruction_list.push_back(format!(".type {}, @function", func_name));
+    if !target.contains("macos") {
+        instruction_list.push_back(format!(".type {}, @function", func_name));
+    }
     instruction_list.push_back(format!("{}:", func_name));
 
     if setup {
@@ -81,7 +83,7 @@ where
             '<' => {
                 // first check if we're falling out of the ribbon to the left
                 instruction_list.push_back("decq %rdi".into());
-                instruction_list.push_back("cmpq ribbon_addr, %rdi".into());
+                instruction_list.push_back("cmpq ribbon_addr(%rip), %rdi".into());
                 instruction_list.push_back("jae 1f".into());
                 // uh ohhhh!! illegal move. close program immediate;y
                 instruction_list.push_back("call crash_out_of_bound".into());
@@ -134,7 +136,7 @@ where
     return Ok(out_file_path);
 }
 
-pub fn generate_asm_file_aarch<F>(file: F, setup: bool) -> Result<PathBuf>
+pub fn generate_asm_file_aarch<F>(file: F, setup: bool, target: &str) -> Result<PathBuf>
 where
     F: AsRef<Path>,
 {

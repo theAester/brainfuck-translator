@@ -85,6 +85,9 @@ pub fn assemble_file(
     // macOS arm64: make the intent explicit
     if target == "aarch64-macos" {
         gcc.arg("-arch").arg("arm64");
+    } else if target == "x64-macos" {
+        println!("YESSSSSS");
+        gcc.arg("-arch").arg("x86_64");
     } else {
         gcc.args(["-no-pie", "-fno-pie"]);
     }

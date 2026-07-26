@@ -13,7 +13,9 @@ const LIB_BF_LINUX_X64: &'static str = include_str!("../resources/libbf-linux-x6
 const LIB_BF_WINDOWS_X64_MSCV: &'static str = include_str!("../resources/libbf-windows-x64-mscv.s");
 const LIB_BF_WINDOWS_X64_GNU: &'static str = include_str!("../resources/libbf-windows-x64-gnu.s");
 const LIB_BF_MACOS_AARCH64: &'static str = include_str!("../resources/libbf-macos-aarch64.s");
+const LIB_BF_MACOS_X64: &'static str = include_str!("../resources/libbf-macos-x64.s");
 const BOOTSTRAPPER_X64: &'static str = include_str!("../resources/bootstrapper-x64.s");
+const BOOTSTRAPPER_MACOS_X64: &'static str = include_str!("../resources/bootstrapper-macos-x64.s");
 const BOOTSTRAPPER_AARCH64: &'static str = include_str!("../resources/bootstrapper-aarch64.s");
 
 fn main() -> Result<()> {
@@ -27,13 +29,14 @@ fn main() -> Result<()> {
             std::process::exit(2);
         }
     };
+    println!("{}", config.target);
     // translate files into individual assembly files
     let mut temp_files = vec![];
     for file in config.files.into_iter() {
         temp_files.push(generate_asm_file(
             file,
             false,
-            config.target == "aarch64-macos",
+            config.target.as_str(),
         )?);
     }
 
@@ -44,20 +47,22 @@ fn main() -> Result<()> {
     }
 
     // determine platform for libbf
-    let libbf_data = match platform_id() {
+    let libbf_data = match config.target.as_str() {
         "x64-linux" => LIB_BF_LINUX_X64,
         "x64-windows-msvc" => LIB_BF_WINDOWS_X64_MSCV,
         "x64-windows-gnu" => LIB_BF_WINDOWS_X64_GNU,
+        "x64-macos" => LIB_BF_MACOS_X64,
         "aarch64-macos" => LIB_BF_MACOS_AARCH64,
         _ => {
-            eprintln!("Unsuported platform {}", platform_id());
+            eprintln!("Unsuported platform {}", config.target);
             std::process::exit(1);
         }
     };
 
-    let bootstrapper_data = match platform_id() {
+    let bootstrapper_data = match config.target.as_str() {
         "aarch64-macos" => BOOTSTRAPPER_AARCH64,
         "x64-linux" | "x64-windows-gnu" | "x64-windows-msvc" => BOOTSTRAPPER_X64,
+        "x64-macos" => BOOTSTRAPPER_MACOS_X64,
         _ => unreachable!(),
     };
 
