@@ -15,7 +15,9 @@ where
     F: AsRef<Path>,
 {
     match target {
-        "x64-linux" | "x64-windows-gnu" | "x64-windows-msvc" | "x64-macos" => generate_asm_file_x64(file, setup, target),
+        "x64-linux" | "x64-windows-gnu" | "x64-windows-msvc" | "x64-macos" => {
+            generate_asm_file_x64(file, setup, target)
+        }
         "aarch64-macos" => generate_asm_file_aarch(file, setup, target),
         _ => unreachable!(),
     }
@@ -136,7 +138,7 @@ where
     return Ok(out_file_path);
 }
 
-pub fn generate_asm_file_aarch<F>(file: F, setup: bool, target: &str) -> Result<PathBuf>
+pub fn generate_asm_file_aarch<F>(file: F, setup: bool, _target: &str) -> Result<PathBuf>
 where
     F: AsRef<Path>,
 {
@@ -159,7 +161,6 @@ where
     // prologue
     instruction_list.push_back("stp x29, x30, [sp, #-0x10]!".into());
     instruction_list.push_back("mov x29, sp".into());
-
 
     if setup {
         instruction_list.push_back("bl grow_ribbon".into());

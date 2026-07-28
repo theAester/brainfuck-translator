@@ -2,5 +2,5 @@
 .type main, @function
 main:
   call init_ribbon
-  call bf2c
+  call {%%}
   ret

@@ -3,7 +3,7 @@ _main:
   stp   x29, x30, [sp, #-0x10]!
   mov   x29, sp
   bl    init_ribbon
-  bl    bf2c
+  bl    {%%}
   mov   sp, x29
   ldp   x29, x30, [sp], #0x10
   ret

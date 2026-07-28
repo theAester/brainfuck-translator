@@ -19,29 +19,21 @@ const BOOTSTRAPPER_MACOS_X64: &'static str = include_str!("../resources/bootstra
 const BOOTSTRAPPER_AARCH64: &'static str = include_str!("../resources/bootstrapper-aarch64.s");
 
 fn main() -> Result<()> {
-    let mut config = match parse_args() {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!(
-                "Error encountered while Parsing arguments: {}",
-                e.to_string(),
-            );
-            std::process::exit(2);
-        }
-    };
-    println!("{}", config.target);
-    // translate files into individual assembly files
+    let config = parse_args()?;
+    // translate brainfuck files into individual assembly files
     let mut temp_files = vec![];
     for file in config.files.into_iter() {
-        temp_files.push(generate_asm_file(
-            file,
-            false,
-            config.target.as_str(),
-        )?);
+        temp_files.push(generate_asm_file(file, false, config.target.as_str())?);
     }
 
     // combine the translated files according to mode:
     let cat_file = create_temp_file("cat.s")?;
+    let output_module_name = temp_files[0]
+        .file_stem()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned();
     for file in temp_files {
         concat_file(&file, &cat_file)?
     }
@@ -59,12 +51,16 @@ fn main() -> Result<()> {
         }
     };
 
+    // get bootstrapper
     let bootstrapper_data = match config.target.as_str() {
         "aarch64-macos" => BOOTSTRAPPER_AARCH64,
         "x64-linux" | "x64-windows-gnu" | "x64-windows-msvc" => BOOTSTRAPPER_X64,
         "x64-macos" => BOOTSTRAPPER_MACOS_X64,
         _ => unreachable!(),
     };
+    // set executable module name
+    let bootstrapper_data = String::from(bootstrapper_data);
+    let bootstrapper_data = bootstrapper_data.replace("{%%}", &output_module_name);
 
     // append libraries according to mode
     match config.mode {
@@ -86,35 +82,6 @@ fn main() -> Result<()> {
     } else {
         cat_file
     };
-
-    // set output extension
-    let extension = config.output.extension();
-    if extension.is_none() {
-        config.output.set_extension(match config.mode {
-            Mode::Exec => "",
-            Mode::Raw => {
-                if config.assemble {
-                    "o"
-                } else {
-                    "s"
-                }
-            }
-            Mode::Lib => {
-                if config.assemble {
-                    "o"
-                } else {
-                    "s"
-                }
-            }
-            Mode::Shared => {
-                if config.assemble {
-                    "so"
-                } else {
-                    "s"
-                }
-            }
-        });
-    }
 
     copy_file(out_file, config.output)?;
     Ok(())

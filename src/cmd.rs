@@ -127,12 +127,53 @@ pub fn parse_args() -> Result<Config> {
         if config.files.len() != 1 {
             return Err("Output file name not specified".into());
         }
+
         config.output = config.files[0].with_extension("");
     } else {
         config.output = PathBuf::from(cli.output);
     }
-    if config.mode == Mode::Exec && !config.assemble {
-        return Err("Cannot output an executable without assembly".into());
+
+    // set output extension
+    let extension = config.output.extension();
+    if extension.is_none() {
+        if !config.assemble {
+            config.output.set_extension("s");
+        } else {
+            config.output.set_extension(match config.mode {
+                Mode::Exec => {
+                    if config.target.contains("windows") {
+                        "exe"
+                    } else {
+                        ""
+                    }
+                }
+                Mode::Raw => {
+                    if config.assemble {
+                        "o"
+                    } else {
+                        "s"
+                    }
+                }
+                Mode::Lib => {
+                    if config.assemble {
+                        "o"
+                    } else {
+                        "s"
+                    }
+                }
+                Mode::Shared => {
+                    if config.assemble {
+                        "so"
+                    } else {
+                        "s"
+                    }
+                }
+            });
+        }
     }
+
+    //if config.mode == Mode::Exec && !config.assemble {
+    //return Err("Cannot output an executable without assembly".into());
+    //}
     Ok(config)
 }

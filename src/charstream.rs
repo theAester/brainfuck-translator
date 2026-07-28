@@ -1,4 +1,6 @@
 // text_stream.rs
+// AI GENERATED
+// why tf is this not a part of rust std???? god knows...
 use std::fs::File;
 use std::io::{self, BufReader, Read};
 use std::path::Path;
