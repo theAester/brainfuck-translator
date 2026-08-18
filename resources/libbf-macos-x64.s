@@ -28,7 +28,6 @@ write_byte:
     mov     $1, %edi            # edi = fd = 1
     mov     $1, %rdx            # rdx = count = 1
     call    _write              # instead of syscall use syscall function in macos
-    add     $8, %rsp
     popq    %rbx
     popq    %rdi
     ret
@@ -71,14 +70,14 @@ grow_ribbon:
     dec     %rax
     mov     %rax, ribbon_len_1(%rip)
     inc     %rax
-    movq    ribbon_addr, %rbx
+    movq    ribbon_addr(%rip), %rbx
     addq    %rax, %rbx
     cmpq    %rdi, %rbx
     jbe     gr_loop
     pushq   %rax
 
     mov     %rdi, %rbx
-    subq    ribbon_addr, %rbx         # pointer's current offset
+    subq    ribbon_addr(%rip), %rbx         # pointer's current offset
 
     mov     ribbon_addr(%rip), %rdi         # rdi = old_ptr
     mov     %rax, %rsi                 # rsi = size_t new_len
@@ -97,7 +96,7 @@ grow_ribbon:
     xor     %eax, %eax                  # al = 0
     rep     stosb                       # writes AL into [RDI]
     mov     ribbon_addr(%rip), %rdi
-    lea     (%rdi, %r8), %rdi
+    lea     (%rdi, %rbx), %rdi
     lea     (%rdi, %r9), %rbx
     ret
 
