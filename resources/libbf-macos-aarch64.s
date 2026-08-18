@@ -165,7 +165,7 @@ grow_ribbon:
     add     x2, x2, ribbon_len@PAGEOFF
     ldr     x2, [x2]               // x2 = old_len
 
-    str     x2, [sp, #-16]        // store old_len
+    str     x2, [x29, #-16]        // store old_len
 
     // old_ptr = ribbon_addr
     adrp    x7, ribbon_addr@PAGE
@@ -192,10 +192,10 @@ grow_ribbon:
     cmp     x8, x0
     bls     gr_loop
 
-    str     x3, [sp, #-32]        // store new_len
+    str     x3, [x29, #-32]        // store new_len
 
     sub     x8, x0, x7
-    str     x8, [sp, #-48]        // store offset
+    str     x8, [x29, #-48]        // store offset
 
     // realloc(old_ptr, new_len)
     mov     x0, x7
@@ -206,9 +206,9 @@ grow_ribbon:
     adrp    x7, ribbon_addr@PAGE
     add     x7, x7, ribbon_addr@PAGEOFF
     str     x0, [x7]               // *ribbon_addr = new_ptr
-
-    ldr     x2, [sp], #-16
-    ldr     x3, [sp], #-32
+  gr_debug:
+    ldr     x2, [x29, #-16]
+    ldr     x3, [x29, #-32]
 
     // zero bytes from (new_ptr + old_len) for (new_len - old_len)
     add     x8, x0, x2            // start = new_ptr + old_len
@@ -223,7 +223,7 @@ grow_ribbon:
     // Required final values:
     // x0 = ribbon_addr + offset
     // x1 = ribbon_addr + new_len
-    ldr     x8, [sp], #-48
+    ldr     x8, [x29, #-48]
     add     x0, x0, x8            // x0 = new_ptr + offset
 
     add     x1, x0, x3            // x1 = new_ptr + new_len
