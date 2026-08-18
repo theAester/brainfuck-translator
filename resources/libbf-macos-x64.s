@@ -7,12 +7,12 @@ ribbon_addr:
     .globl ribbon_len
     
 ribbon_len:
-    .quad 1024
+    .quad {%%}
 
     .globl ribbon_len_1
     
 ribbon_len_1:
-    .quad 1023
+    .quad {%%}
 
     .globl crash_msg
 crash_msg:
@@ -24,15 +24,10 @@ crash_msg:
 write_byte:
     pushq   %rdi
     pushq   %rbx
-    sub     $8, %rsp
-    movzbq  (%rdi), %rax        # ptr in rdi
-    mov     %al, 7(%rsp)
-    # instead call libc write(int fd, const void* buf, size_t count)
-    # SysV: fd in rdi, buf in rsi, count in rdx
-    mov     $1, %edi            # fd=1
-    lea     7(%rsp), %rsi       # buf
-    mov     $1, %rdx            # count
-    call    _write
+    mov     %rdi, %rsi          # %rsi = buf
+    mov     $1, %edi            # edi = fd = 1
+    mov     $1, %rdx            # rdx = count = 1
+    call    _write              # instead of syscall use syscall function in macos
     add     $8, %rsp
     popq    %rbx
     popq    %rdi
@@ -45,10 +40,10 @@ read_byte:
     pushq   %rbx
     .text
     sub     $8, %rsp
-    mov     %rdi, %rsi        # buf = dst pointer
-    xor     %edi, %edi        # fd = 0
-    mov     $1, %rdx          # count = 1
-    call    _read
+    mov     %rdi, %rsi        # rsi = buf = dst pointer
+    xor     %edi, %edi        # rdi = fd = 0
+    mov     $1, %rdx          # rdx = count = 1
+    call    _read             # instead of syscall use syscall function in macos 
     add     $8, %rsp
     popq    %rbx
     popq    %rdi
@@ -70,12 +65,20 @@ grow_ribbon:
     mov     ribbon_len(%rip), %rax            # rax = old_len
     pushq   %rax
 
+  gr_loop:
     add     %rax, %rax                 # rax = new_len = old_len*2
-    pushq   %rax
     mov     %rax, ribbon_len(%rip)
     dec     %rax
     mov     %rax, ribbon_len_1(%rip)
     inc     %rax
+    movq    ribbon_addr, %rbx
+    addq    %rax, %rbx
+    cmpq    %rdi, %rbx
+    jbe     gr_loop
+    pushq   %rax
+
+    mov     %rdi, %rbx
+    subq    ribbon_addr, %rbx         # pointer's current offset
 
     mov     ribbon_addr(%rip), %rdi         # rdi = old_ptr
     mov     %rax, %rsi                 # rsi = size_t new_len

@@ -7,12 +7,12 @@ ribbon_addr:
     .globl ribbon_len
     .type  ribbon_len, @object
 ribbon_len:
-    .quad 1024
+    .quad {%%}
 
     .globl ribbon_len_1
     .type  ribbon_len_1, @object
 ribbon_len_1:
-    .quad 1023
+    .quad {%%}
 
     .globl crash_msg
 crash_msg:
@@ -24,15 +24,11 @@ crash_msg:
 write_byte:
     pushq   %rdi
     pushq   %rbx
-    sub     $8, %rsp
-    movzbq  (%rdi), %rax        # rax = zero-extended byte at *ptr
-    mov     %al, 7(%rsp)       # scratch_byte
-    mov     $1, %rax            # SYS_write = 1
-    mov     $1, %rdi            # fd = 1
-    lea     7(%rsp), %rsi       # buf
-    mov     $1, %rdx            # count = 1
-    syscall
-    add     $8, %rsp
+    mov     %rdi, %rsi          # rsi = buf
+    mov     $1, %rax            # rax = SYS_write = 1
+    mov     $1, %rdi            # rdi = fd = 1 (stdout)
+    mov     $1, %rdx            # rdx = count = 1
+    syscall                     # direct syscall
     popq    %rbx
     popq    %rdi
     ret
@@ -43,11 +39,11 @@ read_byte:
     pushq   %rdi
     pushq   %rbx
     sub     $16, %rsp
-    mov     %rdi, %rsi        # buf = dst pointer (save)
-    mov     $0, %rdi          # fd = 0 (stdin)
-    mov     $1, %rdx          # count = 1
+    mov     %rdi, %rsi        # rsi = buf
+    mov     $0, %rdi          # rdi = fd = 0 (stdin)
+    mov     $1, %rdx          # rdx = count = 1
     mov     $0, %rax          # SYS_read = 0
-    syscall
+    syscall                   # direct syscall
     add     $16, %rsp
     popq    %rbx
     popq    %rdi
@@ -57,7 +53,7 @@ read_byte:
     .type crash_out_of_bound, @function
 crash_out_of_bound:
     sub     $8, %rsp                 # align stack to 16 before call
-    lea     crash_msg(%rip), %rdi   # puts(char*)
+    lea     crash_msg(%rip), %rdi    # puts(char*)
     call    puts
     mov     $1, %edi                 # exit(int)
     call    exit
@@ -68,13 +64,21 @@ crash_out_of_bound:
 grow_ribbon:
     mov     ribbon_len, %rax            # rax = old_len
     pushq   %rax
-
+     
+  gr_loop:
     add     %rax, %rax                 # rax = new_len = old_len*2
-    pushq   %rax
     mov     %rax, ribbon_len
     dec     %rax
     mov     %rax, ribbon_len_1
     inc     %rax
+    movq    ribbon_addr, %rbx
+    addq    %rax, %rbx                # new end of ribbon addr
+    cmpq    %rdi, %rbx
+    jbe     gr_loop
+    pushq   %rax
+
+    mov     %rdi, %rbx
+    subq     ribbon_addr, %rbx        # pointer's current offset   
 
     mov     ribbon_addr, %rdi         # rdi = old_ptr
     mov     %rax, %rsi                 # rsi = size_t new_len
@@ -93,7 +97,7 @@ grow_ribbon:
     xor     %eax, %eax                  # al = 0
     rep     stosb                       # writes AL into [RDI]
     mov     ribbon_addr, %rdi
-    lea     (%rdi, %r8), %rdi
+    lea     (%rdi, %rbx), %rdi
     lea     (%rdi, %r9), %rbx
     ret
 

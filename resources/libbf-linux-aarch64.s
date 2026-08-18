@@ -9,11 +9,11 @@ ribbon_addr:
 
     .globl ribbon_len
 ribbon_len:
-    .quad 1024
+    .quad {%%}
 
     .globl ribbon_len_1
 ribbon_len_1:
-    .quad 1023
+    .quad {%%}
 
     .globl crash_msg
 crash_msg:

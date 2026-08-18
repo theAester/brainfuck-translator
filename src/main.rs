@@ -19,11 +19,12 @@ const BOOTSTRAPPER_MACOS_X64: &'static str = include_str!("../resources/bootstra
 const BOOTSTRAPPER_AARCH64: &'static str = include_str!("../resources/bootstrapper-aarch64.s");
 
 fn main() -> Result<()> {
-    let config = parse_args()?;
+    let mut config = parse_args()?;
     // translate brainfuck files into individual assembly files
     let mut temp_files = vec![];
-    for file in config.files.into_iter() {
-        temp_files.push(generate_asm_file(file, false, config.target.as_str())?);
+    let files = std::mem::replace(&mut config.files, vec![]);
+    for file in files.into_iter() {
+        temp_files.push(generate_asm_file(file, &config)?);
     }
 
     // combine the translated files according to mode:
@@ -51,6 +52,10 @@ fn main() -> Result<()> {
         }
     };
 
+    // set initial ribbon length
+    let libbf_data = libbf_data.replacen("{%%}", &config.init_ribbon_len.to_string(), 1);
+    let libbf_data = libbf_data.replacen("{%%}", &(config.init_ribbon_len - 1).to_string(), 1);
+
     // get bootstrapper
     let bootstrapper_data = match config.target.as_str() {
         "aarch64-macos" => BOOTSTRAPPER_AARCH64,
@@ -59,7 +64,6 @@ fn main() -> Result<()> {
         _ => unreachable!(),
     };
     // set executable module name
-    let bootstrapper_data = String::from(bootstrapper_data);
     let bootstrapper_data = bootstrapper_data.replace("{%%}", &output_module_name);
 
     // append libraries according to mode

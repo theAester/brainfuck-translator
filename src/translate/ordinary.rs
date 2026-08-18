@@ -6,24 +6,12 @@ use std::{
 };
 
 use crate::charstream::{CharStream, Encoding};
+use crate::cmd::{Config, Mode};
 use crate::helpers::create_temp_file;
 
 pub type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 
-pub fn generate_asm_file<F>(file: F, setup: bool, target: &str) -> Result<PathBuf>
-where
-    F: AsRef<Path>,
-{
-    match target {
-        "x64-linux" | "x64-windows-gnu" | "x64-windows-msvc" | "x64-macos" => {
-            generate_asm_file_x64(file, setup, target)
-        }
-        "aarch64-macos" => generate_asm_file_aarch(file, setup, target),
-        _ => unreachable!(),
-    }
-}
-
-pub fn generate_asm_file_x64<F>(file: F, setup: bool, target: &str) -> Result<PathBuf>
+pub fn generate_asm_file_x64<F>(file: F, config: &Config) -> Result<PathBuf>
 where
     F: AsRef<Path>,
 {
@@ -42,13 +30,13 @@ where
 
     let func_name = file.file_stem().unwrap().to_str().unwrap();
     instruction_list.push_back(format!(".globl {}", func_name));
-    if !target.contains("macos") {
+    if !config.target.contains("macos") {
         instruction_list.push_back(format!(".type {}, @function", func_name));
     }
     instruction_list.push_back(format!("{}:", func_name));
 
-    if setup {
-        instruction_list.push_back("call grow_ribbon".into());
+    if config.mode == Mode::Lib || config.mode == Mode::Shared {
+        instruction_list.push_back("\t\tcall init_ribbon".into());
     }
 
     let mut first_time = true;
@@ -75,41 +63,45 @@ where
         match ch {
             '>' => {
                 // first check if we're falling out of the ribbon to the right
-                instruction_list.push_back("incq %rdi".into());
-                instruction_list.push_back("cmpq %rdi, %rbx".into());
-                instruction_list.push_back("ja 1f".into());
-                // grow the ribbon from the right
-                instruction_list.push_back("call grow_ribbon".into());
-                instruction_list.push_back("1:".into());
+                instruction_list.push_back("\t\tincq %rdi".into());
+                if config.upper_grow {
+                    instruction_list.push_back("\t\tcmpq %rdi, %rbx".into());
+                    instruction_list.push_back("\t\tja 1f".into());
+                    // grow the ribbon from the right
+                    instruction_list.push_back("\t\tcall grow_ribbon".into());
+                    instruction_list.push_back("\t1:".into());
+                }
             }
             '<' => {
                 // first check if we're falling out of the ribbon to the left
-                instruction_list.push_back("decq %rdi".into());
-                instruction_list.push_back("cmpq ribbon_addr(%rip), %rdi".into());
-                instruction_list.push_back("jae 1f".into());
-                // uh ohhhh!! illegal move. close program immediate;y
-                instruction_list.push_back("call crash_out_of_bound".into());
-                instruction_list.push_back("1:".into());
+                instruction_list.push_back("\t\tdecq %rdi".into());
+                if config.lower_check {
+                    instruction_list.push_back("\t\tcmpq ribbon_addr(%rip), %rdi".into());
+                    instruction_list.push_back("\t\tjae 1f".into());
+                    // uh ohhhh!! illegal move. close program immediate;y
+                    instruction_list.push_back("\t\tcall crash_out_of_bound".into());
+                    instruction_list.push_back("\t1:".into());
+                }
             }
             '+' => {
-                instruction_list.push_back("incb (%rdi)".into());
+                instruction_list.push_back("\t\tincb (%rdi)".into());
             }
             '-' => {
-                instruction_list.push_back("decb (%rdi)".into());
+                instruction_list.push_back("\t\tdecb (%rdi)".into());
             }
             '.' => {
                 // write character from position
-                instruction_list.push_back("call write_byte".into());
+                instruction_list.push_back("\t\tcall write_byte".into());
             }
             ',' => {
                 // write character into position
-                instruction_list.push_back("call read_byte".into());
+                instruction_list.push_back("\t\tcall read_byte".into());
             }
             '[' => {
                 // first add the label and the compare instruction
-                instruction_list.push_back(format!("{}:", 10 + bracket_depth));
-                instruction_list.push_back("cmpb $0, (%rdi)".into());
-                instruction_list.push_back(format!("je {}f", 10 + bracket_depth));
+                instruction_list.push_back(format!("\t{}:", 10 + bracket_depth));
+                instruction_list.push_back("\t\tcmpb $0, (%rdi)".into());
+                instruction_list.push_back(format!("\t\tje {}f", 10 + bracket_depth));
                 // but add this empty instruction's index to the stack
                 bracket_depth += 1;
             }
@@ -118,8 +110,8 @@ where
                 if bracket_depth < 0 {
                     return Err("Error while parsing brainfuck code: unmatched ] in code".into());
                 }
-                instruction_list.push_back(format!("jmp {}b", 10 + bracket_depth));
-                instruction_list.push_back(format!("{}:", 10 + bracket_depth));
+                instruction_list.push_back(format!("\t\tjmp {}b", 10 + bracket_depth));
+                instruction_list.push_back(format!("\t{}:", 10 + bracket_depth));
             }
             _ => {} //ignore character
         }
@@ -138,7 +130,7 @@ where
     return Ok(out_file_path);
 }
 
-pub fn generate_asm_file_aarch<F>(file: F, setup: bool, _target: &str) -> Result<PathBuf>
+pub fn generate_asm_file_aarch<F>(file: F, config: &Config) -> Result<PathBuf>
 where
     F: AsRef<Path>,
 {
@@ -159,11 +151,12 @@ where
     instruction_list.push_back(format!(".globl {}", func_name));
     instruction_list.push_back(format!("{}:", func_name));
     // prologue
-    instruction_list.push_back("stp x29, x30, [sp, #-0x10]!".into());
-    instruction_list.push_back("mov x29, sp".into());
+    instruction_list.push_back("\t\tstp x29, x30, [sp, #-0x10]!".into());
+    instruction_list.push_back("\t\tmov x29, sp".into());
+    instruction_list.push_back("".into());
 
-    if setup {
-        instruction_list.push_back("bl grow_ribbon".into());
+    if config.mode == Mode::Lib || config.mode == Mode::Shared {
+        instruction_list.push_back("\t\tbl init_ribbon".into());
     }
 
     let mut first_time = true;
@@ -190,51 +183,55 @@ where
         match ch {
             '>' => {
                 // first check if we're falling out of the ribbon to the right
-                instruction_list.push_back("add x0, x0, #1".into());
-                instruction_list.push_back("cmp x1, x0".into());
-                instruction_list.push_back("bhi 1f".into());
-                // grow the ribbon from the right
-                instruction_list.push_back("bl grow_ribbon".into());
-                instruction_list.push_back("1:".into());
+                instruction_list.push_back("\t\tadd x0, x0, #1".into());
+                if config.upper_grow {
+                    instruction_list.push_back("\t\tcmp x1, x0".into());
+                    instruction_list.push_back("\t\tbhi 1f".into());
+                    // grow the ribbon from the right
+                    instruction_list.push_back("\t\tbl grow_ribbon".into());
+                    instruction_list.push_back("\t1:".into());
+                }
             }
             '<' => {
                 // first check if we're falling out of the ribbon to the left
-                instruction_list.push_back("sub x0, x0, #1".into());
-                //instruction_list.push_back("ldr x2, =ribbon_addr".into());
-                //instruction_list.push_back("ldr x2, [x2]".into());
-                instruction_list.push_back("adrp x2, ribbon_addr@PAGE".into());
-                instruction_list.push_back("add x2, x2, ribbon_addr@PAGEOFF".into());
-                instruction_list.push_back("ldr x2, [x2]".into());
-                instruction_list.push_back("cmp x0, x2".into());
-                instruction_list.push_back("bhs 1f".into());
-                // uh ohhhh!! illegal move. close program immediate;y
-                instruction_list.push_back("bl crash_out_of_bound".into());
-                instruction_list.push_back("1:".into());
+                instruction_list.push_back("\t\tsub x0, x0, #1".into());
+                if config.lower_check {
+                    //instruction_list.push_back("ldr x2, =ribbon_addr".into());
+                    //instruction_list.push_back("ldr x2, [x2]".into());
+                    instruction_list.push_back("\t\tadrp x2, ribbon_addr@PAGE".into());
+                    instruction_list.push_back("\t\tadd x2, x2, ribbon_addr@PAGEOFF".into());
+                    instruction_list.push_back("\t\tldr x2, [x2]".into());
+                    instruction_list.push_back("\t\tcmp x0, x2".into());
+                    instruction_list.push_back("\t\tbhs 1f".into());
+                    // uh ohhhh!! illegal move. close program immediate;y
+                    instruction_list.push_back("\t\tbl crash_out_of_bound".into());
+                    instruction_list.push_back("\t1:".into());
+                }
             }
             '+' => {
-                instruction_list.push_back("ldrb w2, [x0]".into());
-                instruction_list.push_back("add w2, w2, #1".into());
-                instruction_list.push_back("strb w2, [x0]".into());
+                instruction_list.push_back("\t\tldrb w2, [x0]".into());
+                instruction_list.push_back("\t\tadd w2, w2, #1".into());
+                instruction_list.push_back("\t\tstrb w2, [x0]".into());
             }
             '-' => {
-                instruction_list.push_back("ldrb w2, [x0]".into());
-                instruction_list.push_back("sub w2, w2, #1".into());
-                instruction_list.push_back("strb w2, [x0]".into());
+                instruction_list.push_back("\t\tldrb w2, [x0]".into());
+                instruction_list.push_back("\t\tsub w2, w2, #1".into());
+                instruction_list.push_back("\t\tstrb w2, [x0]".into());
             }
             '.' => {
                 // write character from position
-                instruction_list.push_back("bl write_byte".into());
+                instruction_list.push_back("\t\tbl write_byte".into());
             }
             ',' => {
                 // write character into position
-                instruction_list.push_back("bl read_byte".into());
+                instruction_list.push_back("\t\tbl read_byte".into());
             }
             '[' => {
                 // first add the label and the compare instruction
-                instruction_list.push_back(format!("{}:", 10 + bracket_depth));
-                instruction_list.push_back("ldrb w2, [x0]".into());
-                instruction_list.push_back("cmp w2, #0".into());
-                instruction_list.push_back(format!("beq {}f", 10 + bracket_depth));
+                instruction_list.push_back(format!("\t{}:", 10 + bracket_depth));
+                instruction_list.push_back("\t\tldrb w2, [x0]".into());
+                instruction_list.push_back("\t\tcmp w2, #0".into());
+                instruction_list.push_back(format!("\t\tbeq {}f", 10 + bracket_depth));
                 // but add this empty instruction's index to the stack
                 bracket_depth += 1;
             }
@@ -243,8 +240,8 @@ where
                 if bracket_depth < 0 {
                     return Err("Error while parsing brainfuck code: unmatched ] in code".into());
                 }
-                instruction_list.push_back(format!("b {}b", 10 + bracket_depth));
-                instruction_list.push_back(format!("{}:", 10 + bracket_depth));
+                instruction_list.push_back(format!("\t\tb {}b", 10 + bracket_depth));
+                instruction_list.push_back(format!("\t{}:", 10 + bracket_depth));
             }
             _ => {} //ignore character
         }
@@ -255,9 +252,10 @@ where
     }
 
     // epilogue
-    instruction_list.push_back("mov sp, x29".into());
-    instruction_list.push_back("ldp x29, x30, [sp], #0x10".into());
-    instruction_list.push_back("ret".into());
+    instruction_list.push_back("".into());
+    instruction_list.push_back("\t\tmov sp, x29".into());
+    instruction_list.push_back("\t\tldp x29, x30, [sp], #0x10".into());
+    instruction_list.push_back("\t\tret".into());
 
     for line in instruction_list {
         let _ = writeln!(out_file, "{}", line);

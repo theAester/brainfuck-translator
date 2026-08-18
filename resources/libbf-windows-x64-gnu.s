@@ -7,12 +7,12 @@ ribbon_addr:
     .globl ribbon_len
     .type  ribbon_len, @object
 ribbon_len:
-    .quad 1024
+    .quad {%%}
 
     .globl ribbon_len_1
     .type  ribbon_len_1, @object
 ribbon_len_1:
-    .quad 1023
+    .quad {%%}
 
     .globl crash_msg
 crash_msg:

@@ -10,11 +10,11 @@ ribbon_addr:
 
     .globl ribbon_len
 ribbon_len:
-    .quad 1024
+    .quad {%%}
 
     .globl ribbon_len_1
 ribbon_len_1:
-    .quad 1023
+    .quad {%%}
 
     .globl crash_msg
 crash_msg:
@@ -46,8 +46,6 @@ write_byte:
     ret
 
 
-    // If you want libc input here, provide what you want to call (e.g. _read/_fgetc/_getchar).
-    // For now: preserves x0/x1 and does nothing.
     .globl read_byte
 read_byte:
     // Prologue
@@ -167,19 +165,37 @@ grow_ribbon:
     add     x2, x2, ribbon_len@PAGEOFF
     ldr     x2, [x2]               // x2 = old_len
 
-    add     x3, x2, x2            // x3 = new_len
+    str     x2, [sp, #-16]        // store old_len
 
+    // old_ptr = ribbon_addr
+    adrp    x7, ribbon_addr@PAGE
+    add     x7, x7, ribbon_addr@PAGEOFF
+    ldr     x7, [x7]               // x7 = old_ptr
+
+    mov     x3, x2
+  gr_loop:
     // new_len = old_len * 2
+    add     x3, x3, x2            // x3 = new_len
+
+    // ribbon_len = new_len
+    adrp    x4, ribbon_len@PAGE
+    add     x4, x4, ribbon_len@PAGEOFF
+    str     x3, [x4]
+
     // ribbon_len_1 = new_len - 1
     subs    x5, x3, #1
     adrp    x6, ribbon_len_1@PAGE
     add     x6, x6, ribbon_len_1@PAGEOFF
     str     x5, [x6]
 
-    // old_ptr = ribbon_addr
-    adrp    x7, ribbon_addr@PAGE
-    add     x7, x7, ribbon_addr@PAGEOFF
-    ldr     x7, [x7]               // x7 = old_ptr
+    add     x8, x7, x3
+    cmp     x8, x0
+    bls     gr_loop
+
+    str     x3, [sp, #-32]        // store new_len
+
+    sub     x8, x0, x7
+    str     x8, [sp, #-48]        // store offset
 
     // realloc(old_ptr, new_len)
     mov     x0, x7
@@ -191,17 +207,8 @@ grow_ribbon:
     add     x7, x7, ribbon_addr@PAGEOFF
     str     x0, [x7]               // *ribbon_addr = new_ptr
 
-    adrp    x2, ribbon_len@PAGE
-    add     x2, x2, ribbon_len@PAGEOFF
-    ldr     x2, [x2]               // x2 = old_len
-
-    add     x3, x2, x2            // x3 = new_len
-
-    // ribbon_len = new_len
-    adrp    x4, ribbon_len@PAGE
-    add     x4, x4, ribbon_len@PAGEOFF
-    str     x3, [x4]
-
+    ldr     x2, [sp], #-16
+    ldr     x3, [sp], #-32
 
     // zero bytes from (new_ptr + old_len) for (new_len - old_len)
     add     x8, x0, x2            // start = new_ptr + old_len
@@ -214,14 +221,12 @@ grow_ribbon:
 .Lg_done:
 
     // Required final values:
-    // x0 = ribbon_addr + old_len
+    // x0 = ribbon_addr + offset
     // x1 = ribbon_addr + new_len
-    //ldr     x0, [x7]              // x0 = ribbon_addr (new_ptr)
-    add     x0, x0, x2            // x0 = new_ptr + old_len
+    ldr     x8, [sp], #-48
+    add     x0, x0, x8            // x0 = new_ptr + offset
 
-    //ldr     x1, [x7]              // x1 = new_ptr
-    mov     x1, x0
-    add     x1, x1, x3            // x1 = new_ptr + new_len
+    add     x1, x0, x3            // x1 = new_ptr + new_len
 
     add     sp, sp, #48
     ldp     x29, x30, [sp], #16

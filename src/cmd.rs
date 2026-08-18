@@ -23,6 +23,11 @@ pub struct Config {
     pub assemble: bool,
     pub target: String,
     pub files: Vec<PathBuf>,
+    pub init_ribbon_len: usize,
+    pub lower_check: bool,
+    pub upper_grow: bool,
+    pub asm_opt: bool,
+    pub support_ext: bool,
 }
 
 #[derive(Parser, Debug)]
@@ -64,6 +69,25 @@ struct Cli {
     /// Input files (positional arguments)
     #[arg(required = true)]
     files: Vec<String>,
+
+    /// Set the initial size of the memory ribbon in bytes
+    #[arg(short = 'S', long = "ribbon-len", default_value = "1024")]
+    init_ribbon_len: usize,
+
+    /// Disable ribbon upper bound auto growing
+    #[arg(required = false, short = 'G', long = "no-upper-grow")]
+    upper_grow: bool,
+
+    /// Disable ribbon lower bound check
+    #[arg(required = false, short = 'g', long = "no-lower-check")]
+    lower_check: bool,
+
+    /// Enable assembly level optimization
+    #[arg(required = false, short = 'O', long = "asm-opt")]
+    asm_opt: bool,
+
+    #[arg(required = false, short = 'E', long = "extended")]
+    support_ext: bool,
 }
 
 impl Config {
@@ -91,6 +115,11 @@ pub fn parse_args() -> Result<Config> {
         assemble: true,
         target: cli.target,
         files: vec![],
+        init_ribbon_len: 1024,
+        upper_grow: true,
+        lower_check: true,
+        asm_opt: false,
+        support_ext: false,
     };
 
     // Apply shorthand flags if they were used.
@@ -108,8 +137,13 @@ pub fn parse_args() -> Result<Config> {
     };
 
     println!("{:?}", config.mode);
+    config.lower_check = !cli.lower_check;
+    config.upper_grow = !cli.upper_grow;
     config.assemble = !cli.no_assemble;
+    config.asm_opt = cli.asm_opt;
+    config.init_ribbon_len = cli.init_ribbon_len;
     config.set_files(&cli.files)?;
+    config.support_ext = cli.support_ext;
     if &config.target == "auto" {
         config.target = platform_id().into();
     }
