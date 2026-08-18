@@ -232,9 +232,8 @@ grow_ribbon:
     ldp     x29, x30, [sp], #16
     ret
 
-    .globl init_ribbon
-
   /*
+    .globl init_ribbon
 init_ribbon:
     stp     x29, x30, [sp, #-16]!
     mov     x29, sp
@@ -279,5 +278,4 @@ init_ribbon:
     add     sp, sp, #48
     ldp     x29, x30, [sp], #16
     ret
-
 */

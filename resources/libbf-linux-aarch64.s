@@ -103,70 +103,141 @@ crash_out_of_bound:
     ldp     x29, x30, [sp], #16
     ret
 
-
     .globl grow_ribbon
 grow_ribbon:
     stp     x29, x30, [sp, #-16]!
     mov     x29, sp
 
-    sub     sp, sp, #16
-    str     xzr, [sp, #0]         // (optional: avoid leaving uninitialized scratch)
-    // your original body expects to “push” old_len/new_len into [sp,#0] and [sp,#8]
-    // but you already overwrite [sp,#0] and [sp,#8] below, so this line is harmless.
+    // Save only what we must keep for correct final x0/x1 computation.
+    // (You required that all OTHER funcs preserve x0/x1, but grow_ribbon
+    // is one of the exceptions: it must set x0/x1 as specified.)
+    sub     sp, sp, #48
 
+    // old_len = ribbon_len
     adrp    x2, ribbon_len@PAGE
     add     x2, x2, ribbon_len@PAGEOFF
-    ldr     x2, [x2]
-    str     x2, [sp, #0]          // old_len
+    ldr     x2, [x2]               // x2 = old_len
 
-    add     x2, x2, x2             // new_len = old_len*2
-    str     x2, [sp, #8]          // new_len
+    str     x2, [x29, #-16]        // store old_len
 
-    adrp    x3, ribbon_len@PAGE
-    add     x3, x3, ribbon_len@PAGEOFF
-    str     x2, [x3]
+    // old_ptr = ribbon_addr
+    adrp    x7, ribbon_addr@PAGE
+    add     x7, x7, ribbon_addr@PAGEOFF
+    ldr     x7, [x7]               // x7 = old_ptr
 
-    subs    x2, x2, #1
-    adrp    x3, ribbon_len_1@PAGE
-    add     x3, x3, ribbon_len_1@PAGEOFF
-    str     x2, [x3]
-    add     x2, x2, #1            // restore new_len
+    mov     x3, x2
+  gr_loop:
+    // new_len = old_len * 2
+    add     x3, x3, x2            // x3 = new_len
 
-    adrp    x0, ribbon_addr@PAGE
-    add     x0, x0, ribbon_addr@PAGEOFF
-    ldr     x0, [x0]
+    // ribbon_len = new_len
+    adrp    x4, ribbon_len@PAGE
+    add     x4, x4, ribbon_len@PAGEOFF
+    str     x3, [x4]
 
-    mov     x1, x2                // realloc arg2 = new_len
-    bl      _realloc@PLT          // clobbers caller-saved regs; LR saved already
+    // ribbon_len_1 = new_len - 1
+    subs    x5, x3, #1
+    adrp    x6, ribbon_len_1@PAGE
+    add     x6, x6, ribbon_len_1@PAGEOFF
+    str     x5, [x6]
 
-    ldr     x8, [sp, #8]          // new_len
-    ldr     x9, [sp, #0]          // old_len
-    add     sp, sp, #16
+    add     x8, x7, x3
+    cmp     x8, x0
+    bls     gr_loop
 
-    adrp    x10, ribbon_addr@PAGE
-    add     x10, x10, ribbon_addr@PAGEOFF
-    str     x0, [x10]
+    str     x3, [x29, #-32]        // store new_len
 
-    add     x0, x0, x9
-    sub     x1, x8, x9
+    sub     x8, x0, x7
+    str     x8, [x29, #-48]        // store offset
 
-    cbz     x1, .Lgrow_done
-.Lgrow_loop:
-    strb    wzr, [x0], #1
-    subs    x1, x1, #1
-    b.ne    .Lgrow_loop
-.Lgrow_done:
-    adrp    x2, ribbon_addr@PAGE
-    add     x2, x2, ribbon_addr@PAGEOFF
-    ldr     x2, [x2]
+    // realloc(old_ptr, new_len)
+    mov     x0, x7
+    mov     x1, x3
+    bl      _realloc@PLT           // returns new_ptr in x0
 
-    add     x0, x2, x9
-    add     x1, x0, x8
+    // ribbon_addr = new_ptr (store for later)
+    adrp    x7, ribbon_addr@PAGE
+    add     x7, x7, ribbon_addr@PAGEOFF
+    str     x0, [x7]               // *ribbon_addr = new_ptr
+  gr_debug:
+    ldr     x2, [x29, #-16]
+    ldr     x3, [x29, #-32]
 
+    // zero bytes from (new_ptr + old_len) for (new_len - old_len)
+    add     x8, x0, x2            // start = new_ptr + old_len
+    sub     x9, x3, x2            // count = new_len - old_len
+    cbz     x9, .Lg_done
+.Lg_loop:
+    strb    wzr, [x8], #1
+    subs    x9, x9, #1
+    b.ne    .Lg_loop
+.Lg_done:
+
+    // Required final values:
+    // x0 = ribbon_addr + offset
+    // x1 = ribbon_addr + new_len
+    ldr     x8, [x29, #-48]
+    add     x0, x0, x8            // x0 = new_ptr + offset
+
+    add     x1, x0, x3            // x1 = new_ptr + new_len
+
+    add     sp, sp, #48
     ldp     x29, x30, [sp], #16
     ret
 
 
+init_ribbon:
+    stp     x29, x30, [sp, #-16]!
+    mov     x29, sp
+
+    sub     sp, sp, #48
+
+    // old_len = ribbon_len
+    adrp    x2, ribbon_len@PAGE
+    add     x2, x2, ribbon_len@PAGEOFF
+    ldr     x2, [x2]               // x2 = old_len
+
+    // old_ptr = ribbon_addr
+    adrp    x3, ribbon_addr@PAGE
+    add     x3, x3, ribbon_addr@PAGEOFF
+    ldr     x3, [x3]               // x3 = old_ptr
+
+    // new_ptr = realloc(old_ptr, old_len)
+    mov     x0, x3
+    mov     x1, x2
+    bl      _realloc@PLT          // returns new_ptr in x0
+
+    // ribbon_addr = new_ptr
+    adrp    x4, ribbon_addr@PAGE
+    add     x4, x4, ribbon_addr@PAGEOFF
+    str     x0, [x4]
+
+    // memset(new_ptr, 0, old_len) (byte loop)
+    mov     x5, x0                 // dest = new_ptr
+
+    adrp    x2, ribbon_len@PAGE
+    add     x2, x2, ribbon_len@PAGEOFF
+    ldr     x2, [x2]               // x2 = old_len
+
+    mov     x6, x2                 // count = old_len
+    cbz     x6, .Li_done
+.Li_loop:
+    strb    wzr, [x5], #1
+    subs    x6, x6, #1
+    b.ne    .Li_loop
+.Li_done:
+
+    // Required final values:
+    // x0 = ribbon_addr
+    ldr     x0, [x4]              // x4 still points at ribbon_addr
+    // x1 = ribbon_addr + ribbon_len
+    add     x1, x0, x2
+
+    add     sp, sp, #48
+    ldp     x29, x30, [sp], #16
+    ret
+
+/*
     .globl init_ribbon
 init_ribbon:
     stp     x29, x30, [sp, #-16]!
@@ -209,3 +280,4 @@ init_ribbon:
     ldp     x29, x30, [sp], #16
     ret
 
+*/
