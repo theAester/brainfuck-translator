@@ -181,27 +181,9 @@ pub fn parse_args() -> Result<Config> {
                         ""
                     }
                 }
-                Mode::Raw => {
-                    if config.assemble {
-                        "o"
-                    } else {
-                        "s"
-                    }
-                }
-                Mode::Lib => {
-                    if config.assemble {
-                        "o"
-                    } else {
-                        "s"
-                    }
-                }
-                Mode::Shared => {
-                    if config.assemble {
-                        "so"
-                    } else {
-                        "s"
-                    }
-                }
+                Mode::Raw => "o",
+                Mode::Lib => "o",
+                Mode::Shared => "so",
             });
         }
     }
