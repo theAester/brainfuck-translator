@@ -95,3 +95,5 @@ trying crack cocaine and shrooms as a preparation and I think I will be able to 
 I would LOVE to spend more time on the various shitty opensource project I've got going on like this. So if you see this and
 want to use my project even for fun, please feel free to post anything you want in the issues section: bugs, issues, recommendations,
 feature requests, butt jokes. Really, anything. Maybe that will serve as a motivator.
+
+Github says the project is `69`% written in brainfuck. NICE. (yes it is due to a test file being included accidentally but fuck you I'm keeping it) 
