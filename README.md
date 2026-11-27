@@ -89,7 +89,7 @@ a lack of trying _-BELIEVE ME-_ I've spent a lot of quality drunk time tackling 
 so far keeping windows chuds in mind every step of the way. I even coded `libbf` both for `gcc` ABI (MinGw64 dudes) and `msvc` ABI
 (now how is a... _bro_ gonna use brainfuck in Visual Studio? I don't know. But I believe in inclusion ❤️). but lacking proper
 debugging tools and sufficient fucks to give about the windows development environment im kind of at an impasse. I'm planning on 
-trying crack cocaine and shrooms as a preparation and I think I will be able to have a working windows version for you sometime soon.
+trying crack cocaine and shrooms as a preparation and I think I will be able to have a working windows version for you sometime soon. (To whom it may concern, My sarcastic tone may not be clear in text media so I have to state this explicitly, the crack cocaine remark is a JOKE. DON'T WORRY)
 
 ## final notes
 I would LOVE to spend more time on the various shitty opensource project I've got going on like this. So if you see this and
